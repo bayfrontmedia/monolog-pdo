@@ -61,7 +61,8 @@ class PDOHandler extends AbstractProcessingHandler
                 `message` TEXT,
                 `context` JSON,
                 `extra` JSON,
-                `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP()
+                `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP(),
+                KEY `idx_log_created_at` (`created_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
         $query->execute();
