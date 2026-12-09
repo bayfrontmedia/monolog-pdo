@@ -151,6 +151,40 @@ class PDOHandlerTest extends TestCase
 
     }
 
+    public function testLargeContextIsNotTruncated(): void
+    {
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo));
+
+        $log->info('Large context', ['items' => range(1, 1500)]);
+
+        $context = $this->decode($this->fetchRows()[0]['context']);
+
+        $this->assertSame(['items' => range(1, 1500)], $context);
+
+    }
+
+    public function testDeeplyNestedContextIsNotTruncated(): void
+    {
+
+        $nested = 'value';
+
+        for ($i = 0; $i < 20; $i++) {
+            $nested = ['level' => $nested];
+        }
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo));
+
+        $log->info('Nested context', ['nested' => $nested]);
+
+        $context = $this->decode($this->fetchRows()[0]['context']);
+
+        $this->assertSame(['nested' => $nested], $context);
+
+    }
+
     public function testDefaultFormatterIsLineFormatter(): void
     {
         $this->assertInstanceOf(LineFormatter::class, (new PDOHandler($this->pdo))->getFormatter());

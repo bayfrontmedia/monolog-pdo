@@ -26,6 +26,7 @@ class PDOHandler extends AbstractProcessingHandler
      * @param int|string|Level $level Minimum level of records to be handled
      * @param bool $bubble Whether records handled by this handler bubble up the stack
      *
+     * @phpstan-param value-of<Level::VALUES>|value-of<Level::NAMES>|Level|\Psr\Log\LogLevel::* $level
      */
     public function __construct(PDO $pdo, string $table_name = 'logs', int|string|Level $level = Level::Debug, bool $bubble = true)
     {
@@ -93,7 +94,13 @@ class PDOHandler extends AbstractProcessingHandler
         }
 
         if ($this->normalizer === null) {
-            $this->normalizer = new NormalizerFormatter();
+            /*
+             * Use the same limits as json_encode (512 levels deep, no item limit),
+             * so records are not truncated by NormalizerFormatter's default limits.
+             */
+            $this->normalizer = (new NormalizerFormatter())
+                ->setMaxNormalizeDepth(512)
+                ->setMaxNormalizeItemCount(PHP_INT_MAX);
         }
 
         return Utils::jsonEncode($this->normalizer->normalizeValue($value), null, true);
