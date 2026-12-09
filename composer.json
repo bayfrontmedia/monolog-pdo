@@ -1,6 +1,6 @@
 {
   "name": "bayfrontmedia/monolog-pdo",
-  "description": "Monolog handler used to write log files to a MySQL database.",
+  "description": "Monolog handler used to write log records to a MySQL database.",
   "homepage": "https://github.com/bayfrontmedia/monolog-pdo",
   "license" : "MIT",
   "type": "library",
@@ -26,14 +26,26 @@
     "preferred-install": "dist"
   },
   "require": {
-    "php": ">=8.0",
+    "php": ">=8.1",
     "ext-pdo": "*",
-    "bayfrontmedia/php-array-helpers": "^2.0",
     "monolog/monolog": "^3.8"
   },
   "autoload": {
     "psr-4": {
       "Bayfront\\MonologPDO\\": "src/"
     }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Bayfront\\MonologPDO\\Tests\\": "tests/"
+    }
+  },
+  "require-dev": {
+    "phpstan/phpstan": "^2.0",
+    "phpunit/phpunit": "^9.6"
+  },
+  "scripts": {
+    "analyse": "phpstan analyse",
+    "test": "phpunit"
   }
 }
