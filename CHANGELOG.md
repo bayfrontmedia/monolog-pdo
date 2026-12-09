@@ -1,3 +1,4 @@
+<!--suppress MarkdownUnresolvedLinkLabel -->
 # Changelog
 
 All notable changes to this project will be documented in this file.
@@ -19,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added `getTableName` method.
 - Added PHPUnit tests and PHPStan static analysis, run via GitHub Actions on pull requests to `master`.
-- Added indexes on the `channel`, `level` and `created_at` columns for tables created by the `up` method.
+- Added indexes `idx_log_channel`, `idx_log_level` and `idx_log_created_at` on the `channel`, `level` and `created_at` columns for tables created by the `up` method.
 
 ### Changed
 

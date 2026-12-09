@@ -147,9 +147,9 @@ class PDOHandler extends AbstractProcessingHandler
                 `context` JSON,
                 `extra` JSON,
                 `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP(),
-                INDEX `idx_channel` (`channel`),
-                INDEX `idx_level` (`level`),
-                INDEX `idx_created_at` (`created_at`)
+                KEY `idx_log_channel` (`channel`),
+                KEY `idx_log_level` (`level`),
+                KEY `idx_log_created_at` (`created_at`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
         if ($query !== false) {

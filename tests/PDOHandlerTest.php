@@ -260,7 +260,7 @@ class PDOHandlerTest extends TestCase
                 $this->stringContains('CREATE TABLE IF NOT EXISTS `log``s`'),
                 $this->stringContains('`level` SMALLINT UNSIGNED'),
                 $this->stringContains('`message` MEDIUMTEXT'),
-                $this->stringContains('INDEX `idx_created_at` (`created_at`)')
+                $this->stringContains('KEY `idx_log_created_at` (`created_at`)')
             ))
             ->willReturn($statement);
 
