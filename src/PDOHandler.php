@@ -1,10 +1,9 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 declare(strict_types=1);
 
 namespace Bayfront\MonologPDO;
 
-use Monolog\Formatter\FormatterInterface;
 use Monolog\Formatter\NormalizerFormatter;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Level;
@@ -19,6 +18,7 @@ class PDOHandler extends AbstractProcessingHandler
     private PDO $pdo;
     private string $table_name;
     private ?PDOStatement $insert_statement = null;
+    private ?NormalizerFormatter $normalizer = null;
 
     /**
      * @param PDO $pdo
@@ -45,45 +45,58 @@ class PDOHandler extends AbstractProcessingHandler
     }
 
     /**
-     * Quote table name as a MySQL identifier.
+     * Get table name for use in SQL statements.
+     *
+     * For MySQL and SQLite connections, the table name is quoted as an identifier.
      * Each dot-separated segment (e.g. "database.table") is quoted separately,
-     * and any existing surrounding backticks are removed.
+     * after surrounding whitespace and backticks are removed.
+     * A table name which is already fully quoted (e.g. "`database`.`table`") is used as-is.
+     *
+     * For all other drivers, the table name is used as-is.
      *
      * @return string
      */
     private function getQuotedTableName(): string
     {
 
+        if (!in_array($this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME), ['mysql', 'sqlite'], true)) {
+            return $this->table_name;
+        }
+
+        $table_name = trim($this->table_name);
+
+        if (preg_match('/^`(?:[^`]|``)+`(?:\.`(?:[^`]|``)+`)?$/', $table_name) === 1) {
+            return $table_name;
+        }
+
         $segments = array_map(function (string $segment): string {
-            return '`' . str_replace('`', '``', trim($segment, '`')) . '`';
-        }, explode('.', $this->table_name));
+            return '`' . str_replace('`', '``', trim(trim($segment), '`')) . '`';
+        }, explode('.', $table_name));
 
         return implode('.', $segments);
 
     }
 
     /**
-     * @inheritDoc
-     */
-    protected function getDefaultFormatter(): FormatterInterface
-    {
-        return new NormalizerFormatter();
-    }
-
-    /**
-     * Encode context/extra array as JSON, or NULL if empty.
+     * Normalize context/extra array and encode as JSON, or NULL if empty.
      *
-     * @param mixed $value
+     * Exceptions, dates, objects and resources are normalized using Monolog's NormalizerFormatter.
+     *
+     * @param array<mixed> $value
      * @return string|null
      */
-    private function encode(mixed $value): ?string
+    private function encode(array $value): ?string
     {
 
         if (empty($value)) {
             return null;
         }
 
-        return Utils::jsonEncode($value, null, true);
+        if ($this->normalizer === null) {
+            $this->normalizer = new NormalizerFormatter();
+        }
+
+        return Utils::jsonEncode($this->normalizer->normalizeValue($value), null, true);
 
     }
 
@@ -106,20 +119,13 @@ class PDOHandler extends AbstractProcessingHandler
 
         }
 
-        /*
-         * Use normalized values from NormalizerFormatter when available,
-         * falling back to raw values if a custom formatter is used.
-         */
-
-        $formatted = is_array($record->formatted) ? $record->formatted : [];
-
         $this->insert_statement->execute([
             $record->channel,
             $record->level->value,
             $record->level->getName(),
             $record->message,
-            $this->encode(array_key_exists('context', $formatted) ? $formatted['context'] : $record->context),
-            $this->encode(array_key_exists('extra', $formatted) ? $formatted['extra'] : $record->extra),
+            $this->encode($record->context),
+            $this->encode($record->extra),
             $record->datetime->format('Y-m-d H:i:s')
         ]);
 

@@ -41,13 +41,15 @@ composer analyse
 
 ## Usage
 
-Before pushing this handler to a `Logger` instance, you must first create the necessary database table to store the records.
+Before pushing this handler to a `Logger` instance, you must first create the necessary database table 
+to store the records.
 
 The table can be created using the `up` method, and removed using the `down` method.
 
 The constructor requires a `PDO` instance, and optionally the table name you wish to use (default `logs`), 
 the minimum log level to handle (default `Level::Debug`), and whether records should bubble up the stack (default `true`).
-The table name is quoted as an identifier, and may include the database name (e.g. `database.table_name`).
+For MySQL connections, the table name is quoted as an identifier, and may include the database name 
+(e.g. `database.table_name`).
 The table name can be retrieved using the `getTableName` method.
 
 ```php

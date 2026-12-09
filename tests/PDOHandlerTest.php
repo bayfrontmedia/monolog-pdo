@@ -3,6 +3,7 @@
 namespace Bayfront\MonologPDO\Tests;
 
 use Bayfront\MonologPDO\PDOHandler;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Level;
 use Monolog\Logger;
@@ -150,18 +151,27 @@ class PDOHandlerTest extends TestCase
 
     }
 
-    public function testCustomFormatterFallsBackToRawValues(): void
+    public function testDefaultFormatterIsLineFormatter(): void
+    {
+        $this->assertInstanceOf(LineFormatter::class, (new PDOHandler($this->pdo))->getFormatter());
+    }
+
+    public function testCustomFormatterDoesNotAffectStoredValues(): void
     {
 
         $handler = new PDOHandler($this->pdo);
-        $handler->setFormatter(new LineFormatter());
+        $handler->setFormatter(new JsonFormatter());
 
         $log = new Logger('channel_name');
         $log->pushHandler($handler);
 
-        $log->info('Custom formatter', ['key' => 'value']);
+        $log->info('Custom formatter', ['key' => 'value', 'exception' => new RuntimeException('Failed')]);
 
-        $this->assertSame(['key' => 'value'], $this->decode($this->fetchRows()[0]['context']));
+        $context = $this->decode($this->fetchRows()[0]['context']);
+
+        $this->assertSame('value', $context['key']);
+        $this->assertIsArray($context['exception']);
+        $this->assertSame(RuntimeException::class, $context['exception']['class']);
 
     }
 
@@ -221,6 +231,60 @@ class PDOHandlerTest extends TestCase
 
     }
 
+    public function testAlreadyQuotedTableNameContainingDot(): void
+    {
+
+        $this->createTable('my.logs');
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo, '`my.logs`'));
+
+        $log->info('Quoted');
+
+        $this->assertCount(1, $this->fetchRows('my.logs'));
+
+    }
+
+    public function testTableNameWithSurroundingWhitespace(): void
+    {
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo, ' logs '));
+
+        $log->info('Whitespace');
+
+        $this->assertCount(1, $this->fetchRows());
+
+    }
+
+    public function testTableNameBackticksAreEscaped(): void
+    {
+
+        $pdo = $this->createMock(PDO::class);
+        $pdo->method('getAttribute')->willReturn('mysql');
+        $pdo->expects($this->once())
+            ->method('prepare')
+            ->with('DROP TABLE IF EXISTS `logs``; DROP TABLE users; --`')
+            ->willReturn(false);
+
+        (new PDOHandler($pdo, 'logs`; DROP TABLE users; --'))->down();
+
+    }
+
+    public function testTableNameIsNotQuotedForOtherDrivers(): void
+    {
+
+        $pdo = $this->createMock(PDO::class);
+        $pdo->method('getAttribute')->willReturn('pgsql');
+        $pdo->expects($this->once())
+            ->method('prepare')
+            ->with('DROP TABLE IF EXISTS public.Logs')
+            ->willReturn(false);
+
+        (new PDOHandler($pdo, 'public.Logs'))->down();
+
+    }
+
     public function testSchemaQualifiedTableName(): void
     {
 
@@ -254,6 +318,7 @@ class PDOHandlerTest extends TestCase
         $statement->expects($this->once())->method('execute')->willReturn(true);
 
         $pdo = $this->createMock(PDO::class);
+        $pdo->method('getAttribute')->willReturn('mysql');
         $pdo->expects($this->once())
             ->method('prepare')
             ->with($this->logicalAnd(
@@ -275,6 +340,7 @@ class PDOHandlerTest extends TestCase
         $statement->expects($this->once())->method('execute')->willReturn(true);
 
         $pdo = $this->createMock(PDO::class);
+        $pdo->method('getAttribute')->willReturn('mysql');
         $pdo->expects($this->once())
             ->method('prepare')
             ->with('DROP TABLE IF EXISTS `db`.`logs`')
