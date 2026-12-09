@@ -12,7 +12,6 @@ use Monolog\LogRecord;
 use Monolog\Utils;
 use PDO;
 use PDOStatement;
-use Psr\Log\LogLevel;
 
 class PDOHandler extends AbstractProcessingHandler
 {
@@ -24,10 +23,9 @@ class PDOHandler extends AbstractProcessingHandler
     /**
      * @param PDO $pdo
      * @param string $table_name Name of the database table used to store log records
-     * @param int|string|Level|LogLevel::* $level Minimum level of records to be handled
+     * @param int|string|Level $level Minimum level of records to be handled
      * @param bool $bubble Whether records handled by this handler bubble up the stack
      *
-     * @phpstan-param value-of<Level::VALUES>|value-of<Level::NAMES>|Level|LogLevel::* $level
      */
     public function __construct(PDO $pdo, string $table_name = 'logs', int|string|Level $level = Level::Debug, bool $bubble = true)
     {
@@ -146,7 +144,7 @@ class PDOHandler extends AbstractProcessingHandler
                 `message` MEDIUMTEXT,
                 `context` JSON,
                 `extra` JSON,
-                `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP(),
+                `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP(),
                 KEY `idx_log_channel` (`channel`),
                 KEY `idx_log_level` (`level`),
                 KEY `idx_log_created_at` (`created_at`)
