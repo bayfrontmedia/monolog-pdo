@@ -28,15 +28,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated minimum required PHP version to `8.1`, as required by `monolog/monolog` v3.
 - Tested up to PHP v8.5.
 - Removed `bayfrontmedia/php-array-helpers` dependency.
-- `context` and `extra` arrays are now normalized using Monolog's `NormalizerFormatter` before being stored,
-  without truncating large or deeply nested arrays.
 - Prepared `INSERT` statement is now reused for each record.
 - Tables created by the `up` method use `SMALLINT UNSIGNED` for the `level` column and `MEDIUMTEXT` 
   for the `message` column.
 
 ### Fixed
 
-- Fixed exceptions and other objects in `context` and `extra` being stored as empty JSON objects.
+- Fixed exceptions in `context` and `extra` being stored as empty JSON objects.
+  Exceptions, including those nested in arrays, are now stored with their class, message, code, file and trace
+  using Monolog's `NormalizerFormatter`. All other values are stored as before.
 - Fixed invalid UTF-8 in `context` and `extra` being stored as invalid JSON.
 - Fixed fatal error when `PDO::prepare` returns `false` (when not using `PDO::ERRMODE_EXCEPTION`).
 

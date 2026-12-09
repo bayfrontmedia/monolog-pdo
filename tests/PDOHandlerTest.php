@@ -137,6 +137,50 @@ class PDOHandlerTest extends TestCase
 
     }
 
+    public function testNonExceptionValuesAreStoredAsInPreviousVersions(): void
+    {
+
+        $object = new \stdClass();
+        $object->x = 1;
+        $object->path = 'a/b';
+
+        $context = [
+            'string' => 'Jöhn / path',
+            'float' => 1.0,
+            'list' => [1, 2, 3],
+            'object' => $object,
+            'date' => new \DateTimeImmutable('2026-12-08 10:00:00', new \DateTimeZone('UTC')),
+        ];
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo));
+
+        $log->info('Format', $context);
+
+        // Identical to the json_encode output stored by v1.1.0
+        $this->assertSame(json_encode($context), $this->fetchRows()[0]['context']);
+
+    }
+
+    public function testNestedExceptionIsNormalized(): void
+    {
+
+        $log = new Logger('channel_name');
+        $log->pushHandler(new PDOHandler($this->pdo));
+
+        $log->error('Nested', ['errors' => ['first' => new RuntimeException('Nested failure', 7)], 'id' => 5]);
+
+        $context = $this->decode($this->fetchRows()[0]['context']);
+
+        $this->assertSame(5, $context['id']);
+        $this->assertIsArray($context['errors']);
+        $this->assertIsArray($context['errors']['first']);
+        $this->assertSame(RuntimeException::class, $context['errors']['first']['class']);
+        $this->assertSame('Nested failure', $context['errors']['first']['message']);
+        $this->assertSame(7, $context['errors']['first']['code']);
+
+    }
+
     public function testInvalidUtf8IsStoredAsValidJson(): void
     {
 

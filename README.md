@@ -77,8 +77,8 @@ $log->pushHandler($handler);
 
 From here, your log records should appear in the MySQL table.
 
-The `context` and `extra` arrays are normalized (e.g. exceptions include their class, message, code, file and trace)
-and stored as JSON, or `NULL` if empty.
+The `context` and `extra` arrays are stored as JSON, or `NULL` if empty.
+Exceptions, including those nested in arrays, are stored with their class, message, code, file and trace.
 
 The `created_at` column is set using the record's datetime, which uses the PHP default timezone
 unless the `Logger` instance is configured otherwise.

@@ -8,9 +8,9 @@ use Monolog\Formatter\NormalizerFormatter;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Level;
 use Monolog\LogRecord;
-use Monolog\Utils;
 use PDO;
 use PDOStatement;
+use Throwable;
 
 class PDOHandler extends AbstractProcessingHandler
 {
@@ -79,9 +79,49 @@ class PDOHandler extends AbstractProcessingHandler
     }
 
     /**
-     * Normalize context/extra array and encode as JSON, or NULL if empty.
+     * Normalize exceptions, including those nested in arrays, using Monolog's NormalizerFormatter.
+     * All other values are returned unchanged.
      *
-     * Exceptions, dates, objects and resources are normalized using Monolog's NormalizerFormatter.
+     * @param mixed $value
+     * @param int $depth
+     * @return mixed
+     */
+    private function normalizeExceptions(mixed $value, int $depth = 0): mixed
+    {
+
+        if ($value instanceof Throwable) {
+
+            if ($this->normalizer === null) {
+                /*
+                 * Use the same depth limit as json_encode (512), and no item limit,
+                 * so exceptions are not truncated by NormalizerFormatter's default limits.
+                 */
+                $this->normalizer = (new NormalizerFormatter())
+                    ->setMaxNormalizeDepth(512)
+                    ->setMaxNormalizeItemCount(PHP_INT_MAX);
+            }
+
+            return $this->normalizer->normalizeValue($value);
+
+        }
+
+        if (is_array($value) && $depth < 512) {
+
+            foreach ($value as $k => $v) {
+                $value[$k] = $this->normalizeExceptions($v, $depth + 1);
+            }
+
+        }
+
+        return $value;
+
+    }
+
+    /**
+     * Encode context/extra array as JSON, or NULL if empty or unable to be encoded.
+     *
+     * Exceptions are normalized to include their class, message, code, file and trace.
+     * All other values are encoded using json_encode, with invalid UTF-8 characters substituted.
      *
      * @param array<mixed> $value
      * @return string|null
@@ -93,17 +133,9 @@ class PDOHandler extends AbstractProcessingHandler
             return null;
         }
 
-        if ($this->normalizer === null) {
-            /*
-             * Use the same limits as json_encode (512 levels deep, no item limit),
-             * so records are not truncated by NormalizerFormatter's default limits.
-             */
-            $this->normalizer = (new NormalizerFormatter())
-                ->setMaxNormalizeDepth(512)
-                ->setMaxNormalizeItemCount(PHP_INT_MAX);
-        }
+        $json = json_encode($this->normalizeExceptions($value), JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
-        return Utils::jsonEncode($this->normalizer->normalizeValue($value), null, true);
+        return $json === false ? null : $json;
 
     }
 
